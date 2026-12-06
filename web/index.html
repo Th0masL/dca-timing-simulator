@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Does the day you buy matter? Compare monthly DCA with nine other ways to time your purchases on the S&amp;P 500, Nasdaq-100, a world ETF and Bitcoin, using real daily prices since 2017.">
+  <meta name="theme-color" content="#f6f8fb">
+  <title>DCA Timing Simulator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
+  <script>
+    /* Apply an explicit theme choice before CSS loads to avoid a flash. */
+    (function () {
+      let choice = "system";
+      try { const s = localStorage.getItem("dts-theme"); if (["light", "system", "dark"].includes(s)) choice = s; } catch (e) {}
+      let systemDark = false;
+      try { systemDark = matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) {}
+      const dark = choice === "dark" || (choice === "system" && systemDark);
+      if (choice !== "system") document.documentElement.dataset.theme = choice;
+      document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      document.querySelector('meta[name="theme-color"]').content = dark ? "#0f1320" : "#f6f8fb";
+    })();
+  </script>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="vendor/uPlot.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="viz-root">
+  <header class="site-header">
+    <h1>📈 <span class="accent">DCA</span> Timing Simulator</h1>
+    <p class="tagline">Does <strong>when</strong> you buy matter? Put the same monthly budget into one market and compare
+      <strong>plain monthly DCA</strong> with nine other ways to time the buys, on real daily prices since 2017.</p>
+    <div class="theme-control" role="group" aria-label="Color theme">
+      <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+      <button type="button" data-theme-choice="system" aria-pressed="true">System</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+    </div>
+  </header>
+
+  <section class="controls" aria-label="Simulation settings">
+    <div class="field">
+      <span class="label">Market</span>
+      <div id="markets" class="seg" role="tablist"></div>
+    </div>
+    <label class="field">
+      <span class="label">Start month</span>
+      <select id="start"></select>
+    </label>
+    <label class="field">
+      <span class="label">End month</span>
+      <select id="end"></select>
+    </label>
+    <label class="field">
+      <span class="label">Monthly budget (USD)</span>
+      <input id="budget" type="number" min="10" step="10" value="500">
+    </label>
+    <div class="field">
+      <span class="label">Fees per trade</span>
+      <span class="fee-row">$<input id="fee-fixed" class="small" type="number" min="0" max="100" step="0.1"> +
+        <input id="fee-pct" class="small" type="number" min="0" max="5" step="0.05">%</span>
+    </div>
+    <div class="field grow">
+      <span class="label">Methods shown</span>
+      <div id="methods" class="chips"></div>
+    </div>
+    <div class="rules-row" aria-label="Signal rules">
+      <span class="rule"><b>RSI dip:</b> buy when RSI(<input id="rsi-period" class="small" type="number" min="2" max="100" step="1">)
+        closes below <input id="rsi-level" class="small" type="number" min="1" max="99" step="1"></span>
+      <span class="rule"><b>SMA cross:</b> buy when SMA(<input id="sma-fast" class="small" type="number" min="2" max="400" step="1">)
+        closes below SMA(<input id="sma-slow" class="small" type="number" min="3" max="400" step="1">)</span>
+      <span class="rule"><b>Dip reserve:</b> keep <input id="dip-share" class="small" type="number" min="1" max="100" step="1">%
+        for dips of <input id="dip-level" class="small" type="number" min="1" max="80" step="1">% under the 1-year high</span>
+      <span class="rule"><b>Value averaging:</b> target grows <input id="va-growth" class="small" type="number" min="0" max="50" step="0.5">% a year</span>
+      <span class="rule"><b>Trend filter:</b> in cash below SMA(<input id="trend-n" class="small" type="number" min="10" max="400" step="1">)</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div id="kpis" class="kpis"></div>
+    <p id="headline" class="summary-note"></p>
+    <div class="table-wrap">
+      <table id="summary">
+        <thead>
+          <tr>
+            <th>Method</th>
+            <th class="num">Buys</th>
+            <th class="num">Invested</th>
+            <th class="num">Final value</th>
+            <th class="num">Profit</th>
+            <th class="num" title="Money-weighted yearly return (XIRR). Fair even when money goes in at different times.">Yearly return</th>
+            <th class="num">vs Monthly DCA</th>
+            <th class="num">Avg buy price</th>
+            <th class="num" title="Total fees paid (buys and sells)">Fees</th>
+            <th class="num" title="Lowest point of (value / money invested − 1) during the period">Worst moment</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Portfolio value</h2>
+    <p class="sub">What each method is worth every day. The grey step line is the money put in so far.</p>
+    <div id="chart-value" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>Difference vs Monthly DCA</h2>
+    <p class="sub">Each method's profit % minus Monthly DCA's profit % on the same day, in percentage points. Above 0 = doing better than Monthly DCA.</p>
+    <div id="chart-diff" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>Profit over time</h2>
+    <p class="sub">Value ÷ money invested so far − 1. Shows how deep each method went under water and when.</p>
+    <div id="chart-profit" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Price and buys</h2>
+        <p class="sub" id="price-sub"></p>
+      </div>
+      <div class="inline-controls">
+        <label>Buys of <select id="buys-method"></select></label>
+        <label class="check"><input id="logscale" type="checkbox"> Log scale</label>
+      </div>
+    </div>
+    <div id="chart-price" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>RSI</h2>
+    <p class="sub" id="rsi-sub"></p>
+    <div id="chart-rsi" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>Does the start date matter?</h2>
+    <p class="sub" id="scan-sub"></p>
+    <div id="chart-scan" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Lump sum or spread it out?</h2>
+        <p class="sub">You already have a sum on the first weekday of the start month. Invest it all that day, or in equal parts over the next months (the rest waits as cash).</p>
+      </div>
+      <div class="inline-controls">
+        <label>Amount ($) <input id="lump-amount" type="number" min="100" step="100"></label>
+        <label>Spread over <select id="lump-months">
+          <option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option>
+          <option value="24">24 months</option><option value="36">36 months</option></select></label>
+      </div>
+    </div>
+    <p id="lump-headline" class="headline"></p>
+    <div id="chart-lump" class="chart"></div>
+    <h3 class="minor">Every start month</h3>
+    <p class="sub" id="lump-scan-sub"></p>
+    <div id="chart-lump-scan" class="chart"></div>
+  </section>
+
+  <section class="card notes">
+    <h2>Rules used</h2>
+    <ul id="rules"></ul>
+    <h2>Data</h2>
+    <ul id="sources"></ul>
+  </section>
+
+  <div class="disclaimer">
+    <strong>For learning, not financial advice.</strong> Past prices do not predict future ones. The results use
+    dividend-adjusted daily candles, buys at the open, no taxes, and only the fees you set. Check the rules above before
+    drawing conclusions.
+  </div>
+
+  <footer class="app-footer">
+    <span class="privacy">🔒&nbsp;<span><b>Runs 100% in your browser.</b> No backend, no tracking. The price data ships with the page.</span></span>
+    <a class="repo-link" href="https://github.com/Th0masL/dca-timing-simulator" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      View source on GitHub
+    </a>
+  </footer>
+</div>
+
+<script src="vendor/uPlot.iife.min.js"></script>
+<script src="data.js"></script>
+<script src="sim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

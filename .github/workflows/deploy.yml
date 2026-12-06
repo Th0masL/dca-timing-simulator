@@ -1,0 +1,62 @@
+name: Deploy simulator to GitHub Pages
+
+# Publish only when you cut a release (or trigger it by hand from the Actions tab).
+on:
+  release:
+    types: [published]
+  workflow_dispatch: {}
+
+# Permissions the GitHub Pages deploy action needs.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never run two deploys at once; let an in-flight one finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Check the simulation engine BEFORE publishing: a release with broken
+      # rules is blocked. Plain Node, no dependencies to install.
+      - name: Test engine
+        run: node --test tests/*.test.js
+
+      # "Build": the page is static, so we only gather what it loads into _site/
+      # (keeps data/*.csv, scripts/, tests/, README and .git out of the site).
+      - name: Assemble site
+        run: |
+          mkdir -p _site/vendor
+          cp web/index.html web/app.js web/sim.js web/data.js web/style.css web/tokens.css _site/
+          cp web/vendor/uPlot.iife.min.js web/vendor/uPlot.min.css web/vendor/uPlot-LICENSE _site/vendor/
+          # Cache-bust: append ?v=<short-sha> to local js/css refs so every deploy
+          # invalidates the browser/CDN cache. [^":] skips external https:// URLs.
+          VER="${GITHUB_SHA:0:7}"
+          sed -i -E "s#(src|href)=\"([^\":]+\.(js|css))\"#\1=\"\2?v=$VER\"#g" _site/index.html
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

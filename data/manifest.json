@@ -1,0 +1,62 @@
+{
+  "generated_utc": "2026-12-06T22:26:58+00:00",
+  "markets": [
+    {
+      "id": "SPY",
+      "name": "S&P 500",
+      "ticker": "SPY",
+      "note": "SPDR S&P 500 ETF (stands in for CSPX)",
+      "file": "SPY.csv",
+      "first": "2015-01-02",
+      "last": "2026-12-04",
+      "rows": 2999,
+      "source": "Yahoo Finance (dividend-adjusted)",
+      "crosscheck": [
+        "Nasdaq"
+      ]
+    },
+    {
+      "id": "QQQ",
+      "name": "Nasdaq-100",
+      "ticker": "QQQ",
+      "note": "Invesco QQQ (stands in for EQQQ / CNDX)",
+      "file": "QQQ.csv",
+      "first": "2015-01-02",
+      "last": "2026-12-04",
+      "rows": 2999,
+      "source": "Yahoo Finance (dividend-adjusted)",
+      "crosscheck": [
+        "Nasdaq"
+      ]
+    },
+    {
+      "id": "VWRD",
+      "name": "World (FTSE All-World)",
+      "ticker": "VWRD.L",
+      "note": "Vanguard FTSE All-World, USD, London. Same fund as VWCE (which only started in 2019).",
+      "file": "VWRD.csv",
+      "first": "2015-01-02",
+      "last": "2026-12-04",
+      "rows": 3014,
+      "source": "Yahoo Finance (dividend-adjusted)",
+      "crosscheck": [
+        "EODHD"
+      ]
+    },
+    {
+      "id": "BTC",
+      "name": "Bitcoin",
+      "ticker": "BTC-USD",
+      "note": "Bitcoin in USD on Bitstamp, trades every day (UTC days)",
+      "file": "BTC.csv",
+      "first": "2015-01-01",
+      "last": "2026-12-05",
+      "rows": 4357,
+      "source": "Bitstamp",
+      "crosscheck": [
+        "Coinbase",
+        "Yahoo Finance"
+      ]
+    }
+  ]
+}
