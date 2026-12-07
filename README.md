@@ -28,7 +28,7 @@ the two "perfect" ones, on purpose).
 All rule settings, the period, the budget and **fees per trade** can be changed on the page. A separate
 section compares **investing a lump sum at once vs spreading it** over 3–36 months.
 
-A second page, **Markets** (`markets.html`), runs the same Monthly DCA plan in all four markets and
+A second page, **Market comparison** (`markets.html`), runs the same Monthly DCA plan in all four markets and
 shows them on the same charts: value, profit over time, and the yearly return for every start month.
 
 The settings are kept in the URL, so any scenario can be bookmarked or shared.

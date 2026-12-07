@@ -31,8 +31,8 @@ since 2012) and BTC-USD. Everything in USD, dividends reinvested. Published with
 
 ```
 web/            the site (this folder is what gets published)
-  index.html    "Timing methods": markup, early theme script
-  markets.html  "Markets": Monthly DCA in all 4 markets on the same charts
+  index.html    "Timing comparison": markup, early theme script
+  markets.html  "Market comparison": Monthly DCA in all 4 markets on the same charts
   sim.js        simulation engine (UMD: window.Sim in the browser, module.exports in Node)
   app.js        index.html: controls, URL hash state, table, charts (uPlot)
   markets.js    markets.html: same, for the markets comparison
@@ -112,7 +112,7 @@ hash key + a `LIMITS` entry if it has settings, add tests, and update README + t
 
 ## Pages (web/app.js, web/markets.js, web/common.js, style.css)
 
-- Two pages, linked by the "Timing methods / Markets" switch in the header. Both load
+- Two pages, linked by the "Timing comparison / Market comparison" switch in the header. Both load
   `common.js` before their own script. The markets page only uses Monthly DCA (no fees), offers only months
   that are full in every market, and draws all markets on one time axis (union of trading days; a closed
   market keeps its last value). Its hash keys: `s e b` always, `h` (hidden market ids) and `log` when set.
