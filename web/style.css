@@ -230,3 +230,11 @@ h3.minor { font-size: 14px; font-weight: 650; margin: 18px 0 2px; }
   .rules-row .rule b { flex: 0 0 100%; }
   .controls { padding: 14px; }
 }
+
+/* Page switch (Timing methods / Markets) */
+.page-nav { grid-column: 1; margin-top: var(--space-4); justify-self: start; }
+.page-nav a {
+  border-radius: 6px; padding: 5px 12px; color: var(--text-secondary); text-decoration: none; font-size: 0.9rem;
+}
+.page-nav a:hover { background: var(--accent-soft); color: var(--text-primary); }
+.page-nav a[aria-current="page"] { background: var(--surface-1); color: var(--accent); font-weight: 650; box-shadow: var(--shadow-sm); }

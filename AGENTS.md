@@ -6,7 +6,7 @@ works inside, the decisions already made, and the traps already found.
 ## What this is
 
 A static, dependency-free web page that answers one question: **does the moment you buy matter, compared
-with plain monthly DCA?** The same monthly budget goes into one market at a time; 10 methods are compared
+with plain monthly DCA?** The same monthly budget goes into one market at a time; 8 methods are compared
 **within that market only** (never between markets). Markets: SPY, QQQ, VWRD (USD twin of VWCE, history
 since 2012) and BTC-USD. Everything in USD, dividends reinvested. Published with GitHub Pages.
 
@@ -31,9 +31,12 @@ since 2012) and BTC-USD. Everything in USD, dividends reinvested. Published with
 
 ```
 web/            the site (this folder is what gets published)
-  index.html    markup, early theme script
+  index.html    "Timing methods": markup, early theme script
+  markets.html  "Markets": Monthly DCA in all 4 markets on the same charts
   sim.js        simulation engine (UMD: window.Sim in the browser, module.exports in Node)
-  app.js        controls, URL hash state, table, charts (uPlot)
+  app.js        index.html: controls, URL hash state, table, charts (uPlot)
+  markets.js    markets.html: same, for the markets comparison
+  common.js     shared by both pages (window.UI): formatting, theme control, chart setup + resize, sources list
   style.css     page styles; consumes tokens.css
   tokens.css    shared "Nordic Utility" design tokens (copied from the owner's other sites; do not edit here)
   data.js       generated: window.MARKET_DATA = {...} (do not edit by hand)
@@ -71,11 +74,11 @@ browser kept serving old `sim.js` several times.
   signal seen only on Saturday is not acted on (accepted, and tested).
 - **No look-ahead:** a signal uses the close of day `i-1` and trades at the **open** of day `i`.
   Exceptions on purpose: Perfect low / high buy at the month's intraday low / high (weekdays only).
-- **Same total invested:** methods that hold savings (Twice a year, Dip reserve, Value averaging) buy what
+- **Same total invested:** methods that hold savings (Twice a year, Dip reserve) buy what
   is left on the **last weekday of the period**. RSI dip / SMA cross never wait past the month's last
-  weekday. Only the Trend filter may end in cash (that is the method).
-- Waiting cash earns 0%. Fees (optional) = fixed $ + % of the trade, taken out of the money spent or
-  received (`wallet.buy` / `wallet.sellAll`). Fractional units allowed.
+  weekday. No method sells (owner's choice: buy-only strategies).
+- Waiting cash earns 0%. Fees (optional) = fixed $ + % of the trade, taken out of the money
+  spent (`wallet.buy`). Fractional units allowed.
 - Prices are dividend-adjusted (Yahoo Adj Close / Close factor applied to OHLC), so dividends are
   reinvested implicitly.
 - Final value uses the close of the last trading day of the end month. Only **full months** can be used:
@@ -96,8 +99,6 @@ browser kept serving old `sim.js` several times.
 | rsi | RSI dip | month's budget waits for RSI(14) < 30; else last weekday of the month |
 | sma | SMA cross | same, waiting for SMA(20) < SMA(50) |
 | dip | Dip reserve | 80% at once; 20% reserve spent after a close ≥ 10% under the 1-year high |
-| va | Value averaging | target grows by budget + 7%/yr; buy the shortfall, never sell, capped by savings |
-| trend | Trend filter | invested above SMA(200), sells everything below, buys back above |
 
 All parameters live in `DEFAULTS` and are editable on the page. Their allowed ranges live in `LIMITS`, the
 single source of truth: the page sets the input boxes from it, the URL hash is checked with
@@ -109,16 +110,22 @@ single source of truth: the page sets the input boxes from it, the URL hash is c
 `simulate()` using its wallet, add its text in `shortOf` / `descOf` in app.js, add inputs + an `IND_KEYS`
 hash key + a `LIMITS` entry if it has settings, add tests, and update README + this file.
 
-## Page (web/app.js, style.css)
+## Pages (web/app.js, web/markets.js, web/common.js, style.css)
 
-- All settings are in the URL hash (`m s e b h bm log rp rl sf ss ds dl vg tn ff fp la lm`), so scenarios
+- Two pages, linked by the "Timing methods / Markets" switch in the header. Both load
+  `common.js` before their own script. The markets page only uses Monthly DCA (no fees), offers only months
+  that are full in every market, and draws all markets on one time axis (union of trading days; a closed
+  market keeps its last value). Its hash keys: `s e b` always, `h` (hidden market ids) and `log` when set.
+  Market colors = `--series-1..4` in data order.
+
+- All settings are in the URL hash (`m s e b h bm log rp rl sf ss ds dl ff fp la lm`), so scenarios
   can be bookmarked. `m s e b` are always written; the other keys only when they differ from the default.
   Reading a hash resets every missing or invalid value to its default.
 - Theme: Light / System / Dark control (same as the owner's other sites), stored in `localStorage` key
   `dts-theme`; "system" = no `data-theme` attribute. Chart colors are read from CSS variables when
   charts are drawn, so charts and chips are rebuilt on theme change.
 - Chart colors: the 8 categorical slots `--series-1..8` are a **validated palette** (color-blind safe,
-  checked against the light `#ffffff` and dark `#1b2236` surfaces). Don't add a 9th hue: if a new method
+  checked against the light `#ffffff` and dark `#1b2236` surfaces). Slots 7 and 8 are free (Value averaging and Trend filter were removed: the owner wants simple, buy-only methods). Don't add a 9th hue: if a new method
   is added, reuse the grey dashed "bound" style or drop/merge something. Perfect low/high use `--bound`
   with different dashes.
 - uPlot legends are tables: scope table styles to `.table-wrap` (an unscoped `th` rule broke the legends
@@ -154,7 +161,7 @@ on waiting cash):
   longer; it loses in 2000–2009. The old "Twice a year = prepay 6 months" version was unrealistic and
   was replaced by the save-first version.
 - A daily VWAP rule behaves like the SMA rule (no extra value from volume).
-- The Trend filter's result depends strongly on the end month (whether it just sold).
+- A Trend filter (sell below SMA200) was tried and removed: its result depends mostly on the end month.
 
 ## Deploy
 
@@ -166,4 +173,5 @@ deploys with the Pages actions. Repo settings needed:
   A release run starts from its tag, and by default only the main branch may deploy, so without this rule
   a release deploy is refused.
 
-If you add a file that the page loads, add it to the "Assemble site" step too.
+If you add a file that a page loads (or a new page), add it to the "Assemble site" step too, and add new
+HTML pages to the cache-busting `sed` line.

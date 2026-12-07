@@ -9,15 +9,15 @@
  * Rules (details in METHODS below)
  *  - The monthly budget arrives on the first weekday (Mon-Fri) of each month,
  *    for every method. Trades only happen on weekdays (Bitcoin trades at
- *    weekends: those days are skipped). Buys and sells are at the OPEN, except
+ *    weekends: those days are skipped). Buys are at the OPEN, except
  *    Perfect low / high, which use the month's intraday LOW / HIGH (hindsight).
  *  - Signals use the close of the previous trading day, so there is no look-ahead.
  *    For Bitcoin a Monday decision uses Sunday's close (a signal seen only on Saturday is not acted on).
  *  - Weekly DCA: a Monday whose next trading day falls after the period is bought on the last weekday.
- *  - Money that waits (Twice a year, Dip reserve, Value averaging) is bought on
+ *  - Money that waits (Twice a year, Dip reserve) is bought on
  *    the last weekday of the period, so these methods end fully invested.
  *    RSI dip and SMA cross never wait longer than the month itself.
- *    The Trend filter can end in cash: that is part of the method.
+ *    No method ever sells.
  *  - Waiting cash earns nothing.
  *  - Portfolio value = units x close of each day + cash. Final value uses the
  *    close of the last trading day of the end month.
@@ -46,14 +46,10 @@
       desc: "Each month, the budget waits for the fast SMA to close below the slow SMA; then buy the next weekday at the open. If that does not happen, buy on the last weekday of the month." },
     { id: "dip", slot: 6, name: "Dip reserve", short: "20% for dips",
       desc: "Buy most of the budget on the first weekday; put the rest in a reserve. Spend the whole reserve the weekday after the close is X% below its highest close of the last 12 months." },
-    { id: "va", slot: 7, name: "Value averaging", short: "target +7%/yr",
-      desc: "Aim for a portfolio value that grows by the budget each month plus a yearly growth rate. Each month buy what is missing (never sell), limited to the money saved so far." },
-    { id: "trend", slot: 8, name: "Trend filter", short: "SMA200",
-      desc: "Stay invested while the close is above its long SMA; sell everything the weekday after it closes below, and buy back the weekday after it closes above again. New money is invested only while above." },
   ];
 
   const DEFAULTS = { rsiPeriod: 14, rsiLevel: 30, smaFast: 20, smaSlow: 50,
-    dipShare: 20, dipLevel: 10, vaGrowth: 7, trendN: 200, feeFixed: 0, feePct: 0 };
+    dipShare: 20, dipLevel: 10, feeFixed: 0, feePct: 0 };
 
   /**
    * Allowed range of every setting: one source of truth for the page inputs, the URL hash and the engine.
@@ -67,8 +63,6 @@
     smaSlow: { min: 3, max: 400, dec: 0 },
     dipShare: { min: 1, max: 100, dec: 0 },
     dipLevel: { min: 1, max: 80, dec: 0 },
-    vaGrowth: { min: 0, max: 50, dec: 1, step: 0.5 },
-    trendN: { min: 10, max: 400, dec: 0 },
     feeFixed: { min: 0, max: 100, dec: 2, step: 0.1 },
     feePct: { min: 0, max: 5, dec: 2, step: 0.05 },
     lumpAmount: { min: 100, max: 1e8, dec: 0, step: 100 },
@@ -244,9 +238,8 @@
   }
 
   /**
-   * A wallet records money put in (contribs) and trades with fees.
+   * A wallet records money put in (contribs) and buys with fees.
    * buy(i, price, amount): spend `amount` cash (fee included) for units.
-   * sellAll(i, price): sell every unit, cash = units x price - fee.
    */
   function wallet(opts) {
     const feeOf = (a) => Math.min(a, (opts.feeFixed || 0) + (a * (opts.feePct || 0)) / 100);
@@ -259,21 +252,14 @@
         this.units += units; this.cash -= amount;
         this.trades.push({ side: "buy", i, price, amount, units, fee, cash: -amount });
       },
-      sellAll(i, price) {
-        if (!(this.units > 1e-12)) return;
-        const gross = this.units * price, fee = feeOf(gross);
-        this.cash += gross - fee;
-        this.trades.push({ side: "sell", i, price, amount: gross, units: -this.units, fee, cash: gross - fee });
-        this.units = 0;
-      },
     };
   }
 
   /**
    * opts: { start, end, budget, series, + DEFAULTS (indicator, rule and fee settings) }
    * Money: the budget arrives on the first weekday of each month (for every method).
-   * Buys and sells only happen on weekdays (Bitcoin trades at weekends: those days are skipped).
-   * returns { start, end, i0, i1, months, methods: [{...METHODS[k], buys, sells, summary, value?, invested?}] }
+   * Buys only happen on weekdays (Bitcoin trades at weekends: those days are skipped).
+   * returns { start, end, i0, i1, months, methods: [{...METHODS[k], buys, summary, value?, invested?}] }
    */
   /** Settings for the engine: defaults filled in, every value pulled into its allowed range. */
   function engineOpts(opts) {
@@ -307,18 +293,15 @@
     // indicators (signal at the close of day i-1 -> trade at the open of day i)
     const R = indicator(data, "rsi", opts.rsiPeriod);
     const F = indicator(data, "sma", opts.smaFast), S = indicator(data, "sma", opts.smaSlow);
-    const T = indicator(data, "sma", opts.trendN);
     const HI = indicator(data, "hi", 365);
     const sig = {
       rsi: (i) => R[i] < opts.rsiLevel,
       sma: (i) => F[i] < S[i],
       dip: (i) => data.c[i] <= HI[i] * (1 - opts.dipLevel / 100),
-      below: (i) => data.c[i] < T[i], // NaN (not enough data) -> false -> stay invested
     };
     const weekdaysOf = (m) => { const out = []; for (let i = m.fw; i <= m.lw; i++) if (isWeekday(data, i)) out.push(i); return out; };
 
-    let semiPot = 0, dipReserve = 0, vaTarget = 0;
-    const vaRate = Math.pow(1 + opts.vaGrowth / 100, 1 / 12);
+    let semiPot = 0, dipReserve = 0;
     for (const m of months) {
       const { a, fw, lw } = m;
       for (const w of Object.values(W)) w.add(fw, budget);
@@ -362,30 +345,16 @@
       for (const i of days) {
         if (dipReserve > 1e-9 && i > 0 && sig.dip(i - 1)) { W.dip.buy(i, o[i], dipReserve); dipReserve = 0; }
       }
-
-      // 9. Value averaging: buy what is missing to reach the target value (never sell; limited to savings)
-      vaTarget = vaTarget * vaRate + budget;
-      const va = W.va;
-      va.buy(fw, o[fw], Math.max(0, Math.min(va.cash, vaTarget - va.units * o[fw])));
-
-      // 10. Trend filter: invested while the close is above its SMA(trendN), in cash below it
-      const tw = W.trend;
-      for (const i of days) {
-        const below = i > 0 && sig.below(i - 1);
-        if (below && tw.units > 0) tw.sellAll(i, o[i]);
-        if (!below && tw.cash > 1e-9) tw.buy(i, o[i], tw.cash);
-      }
     }
     // savings still waiting at the end are bought on the last weekday, so every method is fully invested
     W.semi.buy(lastBuyDay, o[lastBuyDay], semiPot);
     W.dip.buy(lastBuyDay, o[lastBuyDay], dipReserve);
-    W.va.buy(lastBuyDay, o[lastBuyDay], W.va.cash);
 
     const methods = METHODS.map((meta) => {
       const w = W[meta.id];
       const trades = w.trades.map((t) => ({ ...t, date: data.d[t.i] })).sort((x, y) => x.i - y.i);
       const contribs = w.contribs.map((c) => ({ ...c, date: data.d[c.i] }));
-      return { ...meta, buys: trades.filter((t) => t.side === "buy"), sells: trades.filter((t) => t.side === "sell"),
+      return { ...meta, buys: trades,
         ...run(data, trades, contribs, i0, i1, opts.series !== false) };
     });
 
@@ -408,7 +377,7 @@
       while (ti < trades.length && trades[ti].i === i) {
         const t = trades[ti++];
         units += t.units; cash += t.cash; fees += t.fee;
-        if (t.side === "buy") { boughtAmount += t.amount; boughtUnits += t.units; }
+        boughtAmount += t.amount; boughtUnits += t.units;
       }
       const v = units * data.c[i] + cash;
       if (withSeries) { value[i - i0] = v; invested[i - i0] = put; }
@@ -426,8 +395,7 @@
       profitPct: put > 0 ? finalValue / put - 1 : 0,
       units, avgPrice: boughtUnits > 0 ? boughtAmount / boughtUnits : 0, cashLeft, fees,
       xirr: xirr(flows), worst,
-      buyCount: trades.filter((t) => t.side === "buy").length,
-      sellCount: trades.filter((t) => t.side === "sell").length,
+      buyCount: trades.length,
     };
     return withSeries ? { value, invested, summary } : { summary };
   }

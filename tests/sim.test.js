@@ -235,7 +235,7 @@ test("7-day market: signals are acted on weekdays only, perfect low ignores week
     return { o: p, h: p, l: s === "2018-03-04" ? 1 : p, c: p };
   } });
   const r = Sim.simulate(data, { start: "2018-03", end: "2018-03", budget: 500 });
-  const all = r.methods.flatMap((m) => [...m.buys, ...m.sells]);
+  const all = r.methods.flatMap((m) => m.buys);
   for (const t of all) assert.ok(data.dow[t.i] >= 1 && data.dow[t.i] <= 5, `weekend trade ${t.date}`);
   assert.equal(byId(r, "rsi").buys[0].date, "2018-03-12"); // the fall shows at the weekend; Monday uses Sunday's close
   assert.equal(byId(r, "low").buys[0].price, 70);
@@ -263,38 +263,6 @@ test("dip reserve: no dip -> reserve bought on the last weekday of the period", 
   assert.deepEqual(m.buys.at(-1).date, "2018-06-29");
   assert.equal(m.buys.at(-1).amount, 600);
   assert.equal(m.summary.cashLeft, 0);
-});
-
-test("value averaging: buys what is missing to the target, limited to savings", () => {
-  // price doubles in February: the target (0% growth) is reached without buying in March
-  const data = fake({ from: "2018-01-01", to: "2018-04-30", price: (s) => {
-    const p = s >= "2018-02-15" ? 200 : 100; return { o: p, h: p, l: p, c: p };
-  } });
-  const r = Sim.simulate(data, { start: "2018-01", end: "2018-04", budget: 500, vaGrowth: 0 });
-  const m = byId(r, "va");
-  // Jan: target 500 -> buy 500 (5 units). Feb: target 1000, value 500 -> 500. Mar: 1500 vs 10 units x 200 = 2000 -> 0.
-  // Apr: 2000 vs 2000 -> 0. The 1000 saved is bought on the last weekday.
-  assert.deepEqual(m.buys.map((b) => [b.date, b.amount]), [["2018-01-01", 500], ["2018-02-01", 500], ["2018-04-30", 1000]]);
-  assert.equal(m.summary.cashLeft, 0);
-});
-
-test("trend filter: sells below the SMA, keeps cash, buys back above", () => {
-  const data = fake({ from: "2018-01-01", to: "2018-06-30", price: (s, k) => {
-    let p = 100 + k;                       // rising
-    if (s >= "2018-03-01") p = 160 - (k - 42) * 2; // falling in March
-    if (s >= "2018-04-01") p = 120 + (k - 64) * 2; // rising again from April
-    return { o: p, h: p, l: p, c: p };
-  } });
-  const r = Sim.simulate(data, { start: "2018-02", end: "2018-06", budget: 500, trendN: 5 });
-  const m = byId(r, "trend");
-  const T = Sim.sma(data.c, 5);
-  assert.equal(m.sells.length, 1);
-  const sell = m.sells[0];
-  assert.ok(sell.date >= "2018-03-01" && sell.date < "2018-04-01", sell.date);
-  assert.ok(data.c[sell.i - 1] < T[sell.i - 1]);
-  const back = m.buys.find((b) => b.i > sell.i);
-  assert.ok(back && back.date >= "2018-04-01" && data.c[back.i - 1] >= T[back.i - 1], "buys back after the trend turns");
-  assert.equal(m.summary.invested, 2500);
 });
 
 test("fees: fixed + % taken out of every trade", () => {
@@ -375,22 +343,7 @@ test("7-day market: a signal seen only on Saturday is not acted on (Monday uses 
   assert.equal(m.buys[0].date, "2018-03-30"); // last weekday of March
 });
 
-test("trend filter with fees: a sale pays the % fee, the cash is the sale minus the fee", () => {
-  const data = fake({ from: "2018-01-01", to: "2018-06-30", price: (s, k) => {
-    let p = 100 + k;
-    if (s >= "2018-03-01") p = 160 - (k - 42) * 2;
-    return { o: p, h: p, l: p, c: p };
-  } });
-  const m = byId(Sim.simulate(data, { start: "2018-02", end: "2018-03", budget: 500, trendN: 5, feePct: 1 }), "trend");
-  assert.equal(m.sells.length, 1);
-  const sell = m.sells[0];
-  assert.ok(Math.abs(sell.fee - sell.amount * 0.01) < 1e-9);
-  assert.ok(Math.abs(sell.cash - sell.amount * 0.99) < 1e-9);
-  const buyFees = m.buys.reduce((t, b) => t + b.fee, 0);
-  assert.ok(Math.abs(m.summary.fees - buyFees - sell.fee) < 1e-9);
-});
-
-test("with fees, every method except the trend filter invests the same and ends with no cash", () => {
+test("with fees, every method invests the same and ends with no cash", () => {
   const data = fake({ from: "2017-01-01", to: "2019-12-31", price: (s, k) => {
     const p = 100 * (1 + 0.2 * Math.sin(k / 15)) * Math.pow(1.0005, k);
     return { o: p, h: p * 1.01, l: p * 0.99, c: p };
@@ -398,7 +351,7 @@ test("with fees, every method except the trend filter invests the same and ends 
   const r = Sim.simulate(data, { start: "2018-01", end: "2019-12", budget: 500, feeFixed: 1, feePct: 0.1 });
   for (const m of r.methods) {
     assert.equal(m.summary.invested, 12000, m.id);
-    if (m.id !== "trend") assert.equal(m.summary.cashLeft, 0, m.id);
+    assert.equal(m.summary.cashLeft, 0, m.id);
     assert.ok(m.summary.fees > 0, m.id);
   }
 });
@@ -425,12 +378,12 @@ test("settings: invalid values are refused, the engine pulls them into range", (
   assert.equal(Sim.cleanSetting("dipShare", 200), null);
   assert.equal(Sim.cleanSetting("feePct", "abc"), null);
   assert.equal(Sim.cleanSetting("feePct", ""), null);
-  assert.equal(Sim.cleanSetting("vaGrowth", 7.25), 7.3);
+  assert.equal(Sim.cleanSetting("feeFixed", 1.234), 1.23);
   assert.equal(Sim.cleanSetting("dipShare", 200, true), 100);
   const data = fake({ from: "2017-01-01", to: "2018-06-30", price: (s, k) => {
     const p = 100 * (1 + 0.15 * Math.sin(k / 10)); return { o: p, h: p, l: p, c: p };
   } });
-  const r = Sim.simulate(data, { start: "2018-01", end: "2018-06", budget: 500, dipShare: 200, rsiPeriod: 14.5, smaFast: 0, trendN: 3 });
+  const r = Sim.simulate(data, { start: "2018-01", end: "2018-06", budget: 500, dipShare: 200, rsiPeriod: 14.5, smaFast: 0 });
   for (const m of r.methods) {
     assert.equal(m.summary.invested, 3000, m.id);
     assert.ok(m.summary.cashLeft >= -1e-9, `${m.id} negative cash`);

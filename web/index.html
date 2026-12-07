@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Does the day you buy matter? Compare monthly DCA with nine other ways to time your purchases on the S&amp;P 500, Nasdaq-100, a world ETF and Bitcoin, using real daily prices since 2017.">
+  <meta name="description" content="Does the day you buy matter? Compare monthly DCA with seven other ways to time your purchases on the S&amp;P 500, Nasdaq-100, a world ETF and Bitcoin, using real daily prices since 2017.">
   <meta name="theme-color" content="#f6f8fb">
   <title>DCA Timing Simulator</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>">
@@ -29,7 +29,11 @@
   <header class="site-header">
     <h1>📈 <span class="accent">DCA</span> Timing Simulator</h1>
     <p class="tagline">Does <strong>when</strong> you buy matter? Put the same monthly budget into one market and compare
-      <strong>plain monthly DCA</strong> with nine other ways to time the buys, on real daily prices since 2017.</p>
+      <strong>plain monthly DCA</strong> with seven other ways to time the buys, on real daily prices since 2017.</p>
+    <nav class="page-nav seg" aria-label="Pages">
+      <a href="index.html" aria-current="page">Timing methods</a>
+      <a href="markets.html">Markets</a>
+    </nav>
     <div class="theme-control" role="group" aria-label="Color theme">
       <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
       <button type="button" data-theme-choice="system" aria-pressed="true">System</button>
@@ -70,8 +74,6 @@
         closes below SMA(<input id="sma-slow" class="small" type="number" min="3" max="400" step="1">)</span>
       <span class="rule"><b>Dip reserve:</b> keep <input id="dip-share" class="small" type="number" min="1" max="100" step="1">%
         for dips of <input id="dip-level" class="small" type="number" min="1" max="80" step="1">% under the 1-year high</span>
-      <span class="rule"><b>Value averaging:</b> target grows <input id="va-growth" class="small" type="number" min="0" max="50" step="0.5">% a year</span>
-      <span class="rule"><b>Trend filter:</b> in cash below SMA(<input id="trend-n" class="small" type="number" min="10" max="400" step="1">)</span>
     </div>
   </section>
 
@@ -90,7 +92,7 @@
             <th class="num" title="Money-weighted yearly return (XIRR). Fair even when money goes in at different times.">Yearly return</th>
             <th class="num">vs Monthly DCA</th>
             <th class="num">Avg buy price</th>
-            <th class="num" title="Total fees paid (buys and sells)">Fees</th>
+            <th class="num" title="Total fees paid">Fees</th>
             <th class="num" title="Lowest point of (value / money invested − 1) during the period">Worst moment</th>
           </tr>
         </thead>
@@ -188,6 +190,7 @@
 <script src="vendor/uPlot.iife.min.js"></script>
 <script src="data.js"></script>
 <script src="sim.js"></script>
+<script src="common.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

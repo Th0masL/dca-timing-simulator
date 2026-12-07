@@ -42,12 +42,12 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site/vendor
-          cp web/index.html web/app.js web/sim.js web/data.js web/style.css web/tokens.css _site/
+          cp web/index.html web/markets.html web/app.js web/markets.js web/common.js web/sim.js web/data.js web/style.css web/tokens.css _site/
           cp web/vendor/uPlot.iife.min.js web/vendor/uPlot.min.css web/vendor/uPlot-LICENSE _site/vendor/
           # Cache-bust: append ?v=<short-sha> to local js/css refs so every deploy
           # invalidates the browser/CDN cache. [^":] skips external https:// URLs.
           VER="${GITHUB_SHA:0:7}"
-          sed -i -E "s#(src|href)=\"([^\":]+\.(js|css))\"#\1=\"\2?v=$VER\"#g" _site/index.html
+          sed -i -E "s#(src|href)=\"([^\":]+\.(js|css))\"#\1=\"\2?v=$VER\"#g" _site/index.html _site/markets.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

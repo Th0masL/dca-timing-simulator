@@ -1,7 +1,7 @@
 # 📈 DCA Timing Simulator
 
 Does **when** you buy matter? This static web page puts the same monthly budget into one market and
-compares **plain monthly DCA** (dollar-cost averaging: buy for the same amount every month) with nine other
+compares **plain monthly DCA** (dollar-cost averaging: buy for the same amount every month) with seven other
 ways to time the buys, on real daily prices since 2017.
 
 👉 **Live:** https://th0masl.github.io/dca-timing-simulator/
@@ -9,7 +9,7 @@ ways to time the buys, on real daily prices since 2017.
 Markets: **S&P 500** (SPY), **Nasdaq-100** (QQQ), **World** (VWRD, the USD twin of VWCE) and **Bitcoin**
 (BTC-USD). Everything in USD, dividends reinvested.
 
-## The ten methods
+## The eight methods
 
 The budget arrives on the first weekday of each month, for every method. Trades only happen on weekdays
 (also for Bitcoin), and every signal uses the previous day's close, so no method sees the future (except
@@ -24,11 +24,12 @@ the two "perfect" ones, on purpose).
    weekday.
 7. **SMA cross:** same, waiting for SMA(20) to close below SMA(50).
 8. **Dip reserve:** buy 80% right away; keep 20% for when the price is 10% under its 1-year high.
-9. **Value averaging:** buy what is missing to reach a target value that grows by the budget plus 7% a year.
-10. **Trend filter:** invested above the 200-day average, in cash below it (sells and buys back).
 
 All rule settings, the period, the budget and **fees per trade** can be changed on the page. A separate
 section compares **investing a lump sum at once vs spreading it** over 3–36 months.
+
+A second page, **Markets** (`markets.html`), runs the same Monthly DCA plan in all four markets and
+shows them on the same charts: value, profit over time, and the yearly return for every start month.
 
 The settings are kept in the URL, so any scenario can be bookmarked or shared.
 
@@ -116,7 +117,8 @@ One-time setup on GitHub:
 
 ## Layout
 
-- `web/`: the page. `sim.js` is the simulation engine, `app.js` the controls and charts, `tokens.css` the
+- `web/`: the pages. `sim.js` is the simulation engine, `app.js` runs the methods page (`index.html`),
+  `markets.js` the markets page (`markets.html`), `common.js` holds what both share, `tokens.css` the
   shared design tokens, and [uPlot](https://github.com/leeoniya/uPlot) (MIT) is in `vendor/`.
 - `scripts/`: data download and preparation (Python, run with `uv`).
 - `data/`: the downloaded candles and the data quality report.
